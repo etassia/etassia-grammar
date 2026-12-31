@@ -423,7 +423,7 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   class_cardinality = class_string
 
-    class_operator = ( "|>..|>" / "|>..<|" / "|>--|>" / "|>--<|" / "<|..|>" / "<|..<|" / "<|--<|" / "<|--|>" / "*--<|" / "*--|>" / "*..<|" / "*..|>" / "o--<|" / "o--|>" / "o..<|" / "o..|>" / ">..|>" / ">..<|" / "<--<|" / "<--|>" / "<..<|" / "<..|>" / ">--|>" / ">--<|" / "<|--*" / "<|--o" / "<|--<" / "<|-->" / "<|..*" / "<|..o" / "<|..<" / "<|..>" / "|>--*" / "|>--o" / "|>--<" / "|>-->" / "|>..>" / "|>..<" / "|>..o" / "|>..*" / "*--<" / "<..*" / "<..o" / "<..<" / "<..>" / "*--o" / "*--*" / ">--*" / ">--o" / ">--<" / ">-->" / ">..*" / ">..o" / ">..<" / ">..>" / "*..>" / "*..<" / "o--*" / "o--o" / "o--<" / "o-->" / "*..o" / "*..*" / "o..*" / "o..o" / "o..<" / "o..>" / "<--*" / "<--o" / "<--<" / "<-->" / "*-->" / "o.." / "<|--" / "--|>" / "*--" / "--*" / "o--" / "--o" / "..|>" / "<|.." / "..>" / "<.." / "-->" / "<--" / "--" / ".." ) as arrow
+    class_operator = ( "()--()" / "()--<|" / "()--|>" / "()..()" / "()..<|" / "()..|>" / "<|--()" / "<|..()" / "|>--()" / "|>..()" / "()--*" / "()--<" / "()-->" / "()--o" / "()..*" / "()..<" / "()..>" / "()..o" / "*--()" / "*..()" / "<--()" / "<..()" / ">--()" / ">..()" / "o--()" / "o..()" / "()--" / "().." / "--()" / "..()" / "|>..|>" / "|>..<|" / "|>--|>" / "|>--<|" / "<|..|>" / "<|..<|" / "<|--<|" / "<|--|>" / "*--<|" / "*--|>" / "*..<|" / "*..|>" / "o--<|" / "o--|>" / "o..<|" / "o..|>" / ">..|>" / ">..<|" / "<--<|" / "<--|>" / "<..<|" / "<..|>" / ">--|>" / ">--<|" / "<|--*" / "<|--o" / "<|--<" / "<|-->" / "<|..*" / "<|..o" / "<|..<" / "<|..>" / "|>--*" / "|>--o" / "|>--<" / "|>-->" / "|>..>" / "|>..<" / "|>..o" / "|>..*" / "*--<" / "<..*" / "<..o" / "<..<" / "<..>" / "*--o" / "*--*" / ">--*" / ">--o" / ">--<" / ">-->" / ">..*" / ">..o" / ">..<" / ">..>" / "*..>" / "*..<" / "o--*" / "o--o" / "o--<" / "o-->" / "*..o" / "*..*" / "o..*" / "o..o" / "o..<" / "o..>" / "<--*" / "<--o" / "<--<" / "<-->" / "*-->" / "o.." / "<|--" / "--|>" / "*--" / "--*" / "o--" / "--o" / "..|>" / "<|.." / "..>" / "<.." / "-->" / "<--" / "--" / ".." ) as arrow
 
   class_pipe_label = "|" 1*( !"|" ANY ) as label_text "|"
 
@@ -448,6 +448,7 @@ grammar Mermaid version "0.1.0" edition 2 {
     accept "classDiagram-v2\n  A <|-- B"
     accept "classDiagram LR\n  class A {\n    +int x\n    +run() void\n  }\n  A : +y"
     accept "classDiagram\n  namespace N {\n    class A\n  }\n  note for A \"hi\""
+    accept "classDiagram\n  bar ()-- foo\n  foo --() baz\n  A ()--() B"
     reject "classDiagram LR extra"
     reject "classDiagram\n  A <|-- "
   }
@@ -475,23 +476,55 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   er_diagram_identifier = ( ALPHA / "_" ) *( ALPHA / DIGIT / "_" )
 
-  er_diagram_entity_name = "\"" 1*( !( "\"" ) ANY ) "\"" / 1*DIGIT "." 1*DIGIT / 1*DIGIT / ( ALPHA / "_" ) *( ALPHA / DIGIT / "_" / "-" )
+  ## Words mermaid's lexer turns into statement keywords are not entity
+  ## names; the boundary matches Parslet's `match["a-zA-Z0-9_\\-"].absent?`.
+  er_diagram_word_boundary = !( ALPHA / DIGIT / "_" / "-" )
+
+  er_diagram_reserved_entity_keyword = ( "classDef" / "class" / "style" ) er_diagram_word_boundary
+
+  er_diagram_entity_name = "\"" 1*( !( "\"" ) ANY ) "\"" / 1*DIGIT "." 1*DIGIT / 1*DIGIT / !er_diagram_reserved_entity_keyword ( ALPHA / "_" ) *( ALPHA / DIGIT / "_" / "-" )
 
   er_diagram_class_name_list = er_diagram_identifier *( "," [sp] er_diagram_identifier )
 
+  er_diagram_entity_alias = *sp "[" *sp er_diagram_entity_name as entity_alias *sp "]"
+
+  ## line_end, or blanks before another statement on the same line
+  ## (`buzz ENTITY1["batman"]`).
+  er_diagram_statement_start = er_diagram_entity_name / "classDef" / "class" / "style" / "accTitle" / "accDescr"
+
+  er_diagram_statement_end = ( 1*sp &( er_diagram_statement_start ) ) / line_end
+
   er_diagram_class_def = "classDef" 1*sp er_diagram_class_name_list as classdef_names 1*sp 1*( !line_end ANY ) as classdef_styles line_end
 
-  er_diagram_entity_definition = er_diagram_entity_name as entity_id [ ":::" er_diagram_class_name_list as entity_classes ] *sp "{" ws [ er_diagram_attributes as attributes ] ws "}" line_end
+  er_diagram_class_statement = "class" 1*sp er_diagram_class_name_list as class_entities 1*sp er_diagram_class_name_list as class_names er_diagram_statement_end
+
+  ## Style lexer state: word chars, `:`, `#`, `-`, `*` and non-ASCII,
+  ## blanks skipped; chunks are comma-separated.
+  er_diagram_style_char = %x80-10FFFF / ":" / "#" / "*" / "-" / " " / "\t" / ALPHA / DIGIT / "_"
+
+  er_diagram_style_chunk = 1*er_diagram_style_char
+
+  er_diagram_style_declarations = ( er_diagram_style_chunk *( "," *sp er_diagram_style_chunk ) ) as style_declarations
+
+  er_diagram_style_statement = "style" 1*sp er_diagram_class_name_list as style_entities 1*sp er_diagram_style_declarations line_end
+
+  er_diagram_acc_line_value = *( 1*( !( "\n" / "\r" ) ANY ) / !newline ANY )
+
+  er_diagram_acc_title_statement = "accTitle" *sp ":" *sp er_diagram_acc_line_value as acc_title line_end
+
+  er_diagram_acc_descr_statement = "accDescr" *sp ( ":" *sp er_diagram_acc_line_value as acc_descr line_end / *sp "{" *sp *( !"}" ANY ) as acc_descr "}" line_end )
+
+  er_diagram_entity_definition = er_diagram_entity_name as entity_id [ er_diagram_entity_alias ] [ ":::" er_diagram_class_name_list as entity_classes ] *sp "{" ws [ er_diagram_attributes as attributes ] ws "}" er_diagram_statement_end
 
   er_diagram_relationship = er_diagram_entity_name as from_id [ ":::" er_diagram_class_name_list as from_classes ] *sp er_diagram_pattern as pattern *sp er_diagram_entity_name as to_id [ ":::" er_diagram_class_name_list as to_classes ] *sp [ er_diagram_label as label ] line_end
 
-  er_diagram_entity_declaration = er_diagram_entity_name as entity_id [ ":::" er_diagram_class_name_list as entity_classes ] line_end
+  er_diagram_entity_declaration = er_diagram_entity_name as entity_id [ er_diagram_entity_alias ] [ ":::" er_diagram_class_name_list as entity_classes ] er_diagram_statement_end
 
   er_diagram_pattern = er_diagram_cardinality as card_from er_diagram_operator as operator er_diagram_cardinality as card_to
 
-  er_diagram_cardinality = "||" / "o{" / "|{" / "}o" / "}|" / "o|" / "|o" / "{o" / "{|" / "}{" / "{}"
+  er_diagram_cardinality = "||" / "o{" / "|{" / "}o" / "}|" / "o|" / "|o" / "{o" / "{|" / "}{" / "{}" / ( "u" &( "-" / "." / "|" ) )
 
-  er_diagram_operator = "==" / "--" / ".."
+  er_diagram_operator = "==" / "--" / ".." / "-." / ".-"
 
   er_diagram_label = ":" *sp 1*( !line_end ANY ) as label_text
 
@@ -509,7 +542,7 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   er_diagram_key_list = er_diagram_key_type *( *sp "," *sp er_diagram_key_type )
 
-  er_diagram_statement = er_diagram_class_def / er_diagram_entity_definition / er_diagram_relationship / er_diagram_entity_declaration
+  er_diagram_statement = er_diagram_class_def / er_diagram_acc_title_statement / er_diagram_acc_descr_statement / er_diagram_class_statement / er_diagram_style_statement / er_diagram_entity_definition / er_diagram_relationship / er_diagram_entity_declaration
 
   er_diagram = ws "erDiagram" as header ws [ 1*( er_diagram_statement ws ) as statements ] ws
 
@@ -520,6 +553,15 @@ grammar Mermaid version "0.1.0" edition 2 {
     accept "erDiagram\n  CUSTOMER ||--o{ ORDER : places"
     accept "erDiagram\n  CAR {\n    string make PK\n    int year \"note\"\n  }"
     accept "erDiagram\n  classDef a fill:#f96\n  CAR:::a"
+    accept "erDiagram\n  BOOK[\"batman\"]"
+    accept "erDiagram\n  buzz ENTITY1[\"batman\"]\n  ENTITY1 ||--o| ENTITY2 : rel"
+    accept "erDiagram\n  CUSTOMER\n  class CUSTOMER a, b"
+    accept "erDiagram\n  CUSTOMER\n  style CUSTOMER color:red,stroke:blue,fill:#f9f"
+    accept "erDiagram\n  accTitle: t\n  accDescr: d"
+    accept "erDiagram\n  accDescr { a\n  b }"
+    accept "erDiagram\n  PROJECT u--o{ TEAM_MEMBER : \"parent\""
+    reject "erDiagram\n  classDef x"
+    reject "erDiagram\n  A ||--u B : r"
     reject "erDiagram\n  CUSTOMER ||--o{"
     reject "graph TD"
   }
