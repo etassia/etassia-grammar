@@ -288,7 +288,7 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   c4_element_attributes = 1*( c4_sep c4_element_attribute )
 
-  c4_element_params = c4_variable_or_identifier as id c4_sep c4_param_value as label [ c4_sep c4_param_value as description ] [ c4_sep c4_param_value as technology ] [c4_element_attributes]
+  c4_element_params = c4_variable_or_identifier as id c4_sep c4_param_value as label [ c4_sep c4_param_value as element_arg1 ] [ c4_sep c4_param_value as element_arg2 ] [c4_element_attributes]
 
   c4_element = c4_element_type as element_type *sp "(" *sp c4_element_params *sp ")" [c4_macro] line_end
 
@@ -1868,11 +1868,13 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   state_diagram_class_def = "classDef" as directive_keyword 1*sp [ state_diagram_directive_rest ] line_end
 
+  state_diagram_acc_title = "accTitle" as directive_keyword *sp ":" *sp [ state_diagram_directive_rest ] line_end
+
   state_diagram_acc_descr = "accDescr" as directive_keyword ( 1*sp "{" ws *( !"}" ANY ) ws "}" line_end / *sp ":" *sp [ state_diagram_directive_rest ] line_end )
 
   state_diagram_slash_comment = "//" as directive_keyword [ state_diagram_directive_rest ] line_end
 
-  state_diagram_directive = state_diagram_scale / state_diagram_hide / state_diagram_class_def / state_diagram_acc_descr / state_diagram_slash_comment
+  state_diagram_directive = state_diagram_scale / state_diagram_hide / state_diagram_class_def / state_diagram_acc_title / state_diagram_acc_descr / state_diagram_slash_comment
 
   state_diagram_end = "[*]" / !state_diagram_reserved state_diagram_id
 
