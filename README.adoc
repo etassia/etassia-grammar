@@ -50,22 +50,33 @@ over the whole corpus plus an edge table. Set
 
 == Status
 
-Mermaid entries: 23 (every mermaid diagram type). PlantUML entries:
-`git_diagram` — the remaining PlantUML kinds (ditaa, archimate and the
-component reader) move here one entry at a time.
+Mermaid entries: 23 (every mermaid diagram type). PlantUML entries: 11
+(`git_diagram`, `ditaa_diagram`, `component_diagram`, `usecase_diagram`,
+`gantt_diagram`, `mindmap_diagram`, `sequence_diagram`, `state_diagram`,
+`class_diagram`, `activity_diagram`, `timing_diagram`). The remaining
+PlantUML kinds (entity, network, object and ebnf) move here one entry at a
+time.
+
+The PlantUML grammar carries a file-level `# parg-lint: allow
+duplicate-captures` opt-out. Its `as line` captures are the tree contract
+the readers consume — each tagged line of a multi-line construct (the
+mindmap `<style>` block's open, body and close lines) is a separate array
+element — and the 1.8.x compiler's duplicate-capture lint reads the open
+and optional close `line` captures of `mm_style_block` as colliding
+top-level keys although the tree they produce is unchanged.
 
 == Benchmark
 
 Parse time, best of 5 (etassia `scripts/benchmark_native_parse.rb`,
-Apple silicon, Ruby 3.4.8, parsanol 1.3.130):
+Apple M1 Max, Ruby 4.0.7, parsanol 1.8.37.0):
 
 [cols="2,1,1,1"]
 |===
 |input |Parslet |native |speedup
 
-|pie corpus (49 files) |48.2 ms |10.8 ms |4.5x
-|pie, 2000 slices |469 ms |121 ms |3.9x
-|info corpus (14 files) |1.9 ms |1.0 ms |1.8x
+|pie corpus (49 files) |49.2 ms |10.8 ms |4.6x
+|pie, 2000 slices |543 ms |175 ms |3.1x
+|info corpus (14 files) |2.1 ms |1.3 ms |1.6x
 |===
 
 == Runtime bindings
