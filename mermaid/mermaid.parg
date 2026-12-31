@@ -1473,7 +1473,11 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   radar_text = 1*( 1*( !( "\n" / "\r" ) ANY ) / !newline ANY )
 
-  radar_id = ( ALPHA / "_" ) *( ALPHA / DIGIT / "_" )
+  ## Mermaid's common ID terminal: /[\w]([-\w]*\w)?/ -- a word character,
+  ## then word characters or hyphen runs ending in a word character (so
+  ## `axis my-axis` is an id; a trailing hyphen is not).
+  radar_word = ALPHA / DIGIT / "_"
+  radar_id = radar_word *( radar_word / 1*"-" radar_word )
 
   radar_label = "[" "\"" 1*( !( "\"" ) ANY ) as label "\"" "]"
 
@@ -1509,6 +1513,8 @@ grammar Mermaid version "0.1.0" edition 2 {
 
   test radar {
     accept "radar-beta\n"
+    accept "radar-beta\n  axis my-axis, b[\"B\"]\n  curve my-curve{ my-axis: 1, b: 2 }\n"
+    reject "radar-beta\n  axis my-axis-\n"
     accept "radar-beta\n  title T\n  axis a, b[\"B\"]\n  curve c{1, 2}\n  curve d[\"D\"]{ a: 1, b: 2 }\n  ticks 3\n  showLegend true"
     reject "radar-beta\n  bogus"
   }
